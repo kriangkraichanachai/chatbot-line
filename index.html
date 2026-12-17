@@ -52,7 +52,8 @@ form textarea:focus-visible{outline:none}
 textarea{resize:none;flex:1;min-width:0;font-size:16px;max-height:24dvh}
 #send{border-radius:50%;width:44px;height:44px;font-size:22px;padding:0}
 dialog{color:inherit;border-radius:22px;width:min(430px,94vw);padding:24px}dialog::backdrop,#shade{background:#30152455}
-#settings select,#settings textarea{display:block;width:100%;margin:6px 0 18px}
+dialog select,dialog textarea{display:block;width:100%;margin:6px 0 18px}
+#memory button.primary{background:var(--soft);color:var(--pink)}
 #shade,#dismiss{display:none}
 @media(min-width:761px){body.fold aside{display:none}}
 @media(max-width:760px){
@@ -82,12 +83,24 @@ footer{font-size:11px;padding:6px 0 10px}form{padding:7px}#log{padding:0 8px}
 <button id="reset">＋ แชตใหม่</button>
 <input id="search" type="search" placeholder="ค้นหาชื่อแชต" aria-label="ค้นหาชื่อแชต">
 <div id="list" aria-label="ประวัติแชต"></div>
+<button id="remember">✿ ความจำของแป้ง</button>
 <div class="profile"><svg viewBox="-25 -25 50 50"><use href="#flower"/></svg>คุณ<button id="personality">⚙ บุคลิก AI</button></div>
 </aside>
 <div class="workspace">
 <header><button id="history" aria-label="สลับประวัติแชต">☰</button>
 <select id="model" aria-label="โมเดล" disabled></select><button id="refresh" title="รีเฟรชรายชื่อโมเดล">↻</button>
 <span id="status" role="status">กำลังตรวจสอบ Ollama…</span><button id="theme" aria-label="สลับโหมดสว่างและมืด">☾</button></header>
+<dialog id="memory" aria-labelledby="memoryTitle">
+<button id="cancelMemory" style="float:right">ปิด</button>
+<h2 id="memoryTitle">ความจำของแป้ง</h2>
+<p>บันทึกเฉพาะสิ่งที่อยากให้แป้งจำในทุกแชตบนเบราว์เซอร์นี้ คนที่ใช้โปรไฟล์เดียวกันจะเห็นข้อมูลนี้ได้ อย่าใส่ข้อมูลลับ</p>
+<label>บันทึกส่วนตัว (สูงสุด 1,000 ตัวอักษร)
+<textarea id="notes" rows="6" maxlength="1000" placeholder="เช่น ฉันชื่อมะลิ ชอบอาหารรสอ่อน"></textarea></label>
+<label><input id="useNotes" type="checkbox"> ใช้บันทึกนี้เมื่อถาม AI ในทุกห้อง</label>
+<p>การลบบันทึกจะไม่ลบข้อความในประวัติแชต</p>
+<div role="alert" id="memoryError"></div>
+<button class="primary" id="saveMemory">บันทึก</button><button id="deleteMemory">ลบบันทึก</button>
+</dialog>
 <dialog id="settings" aria-labelledby="styleTitle">
 <button id="cancelStyle" style="float:right">ปิด</button><h2 id="styleTitle">บุคลิก AI</h2>
 <label>รูปแบบการตอบ<select id="tone"><option value="friendly">เป็นกันเอง</option><option value="formal">สุภาพเป็นทางการ</option><option value="tutor">ครูสอนทีละขั้น</option></select></label>
@@ -108,12 +121,56 @@ footer{font-size:11px;padding:6px 0 10px}form{padding:7px}#log{padding:0 8px}
 </main>
 <footer>
 <form><textarea aria-label="ข้อความ" placeholder="พิมพ์ข้อความที่นี่…" rows="1" maxlength="8000" autofocus></textarea><button id="send" disabled aria-label="ส่งข้อความ">↑</button></form>
-บันทึกแชตในเครื่อง · ใช้บริบท 5 คู่ล่าสุด · พัก 30 นาทีแล้วล้างบริบท</footer></div>
+<span id="context">บริบท 5 คู่ล่าสุดและใจความเก่า</span> · พัก 30 นาทีแล้วล้างบริบทห้อง</footer></div>
 <script>
 const $ = s=>document.querySelector(s)
 const input=$('footer textarea'),send=$('#send'),log=$('#log'),main=$('main')
 const settings=$('#settings'),tone=$('#tone'),instructions=$('#instructions')
 const defaults={style:'friendly',instructions:''}
+const memory=$('#memory'),notes=$('#notes'),useNotes=$('#useNotes')
+function savedNotes(){
+  const value=JSON.parse(localStorage.getItem('chat.notes')||'null')
+  if(typeof value?.text==='string'&&value.text.length<=1000)
+    return {text:value.text,enabled:value.enabled===true}
+  return {text:'',enabled:false}
+}
+function personalContext(){
+  try{
+    const saved=savedNotes()
+    return saved.enabled?saved.text:''
+  }catch{return ''}
+}
+function memoryStatus(){
+  $('#remember').textContent='✿ ความจำของแป้ง · '+(personalContext()?'เปิด':'ปิด')
+}
+memoryStatus()
+$('#remember').onclick=()=>{
+  $('#memoryError').textContent=''
+  notes.value=''
+  useNotes.checked=false
+  try{
+    const saved=savedNotes()
+    notes.value=saved.text
+    useNotes.checked=saved.enabled
+  }catch{$('#memoryError').textContent='อ่านบันทึกไม่ได้'}
+  memory.showModal()
+}
+$('#cancelMemory').onclick=()=>memory.close()
+function persistNotes(remove){
+  try{
+    if(remove)localStorage.removeItem('chat.notes')
+    else{
+      const text=notes.value.trim()
+      if(!text){$('#memoryError').textContent='กรอกข้อความหรือเลือกลบบันทึก';return}
+      localStorage.setItem('chat.notes',JSON.stringify({text,enabled:useNotes.checked}))
+    }
+    notes.value=''
+    memoryStatus()
+    memory.close()
+  }catch{$('#memoryError').textContent='แก้ไขบันทึกไม่ได้ กรุณาตรวจการตั้งค่าเบราว์เซอร์'}
+}
+$('#saveMemory').onclick=()=>persistNotes(false)
+$('#deleteMemory').onclick=()=>{if(confirm('ลบบันทึกส่วนตัวทั้งหมดหรือไม่?'))persistNotes(true)}
 function preferences(){
   try{
     const saved=JSON.parse(localStorage.getItem('chat.persona'))
@@ -206,7 +263,7 @@ async function openChat(item){
       row('user',t.question)
       complete(row('bot','',t.model),t.answer,t.question)
     }
-    pairs=turns.slice(-5).map(t=>[t.question,t.answer.slice(0,8000)])
+    for(const t of turns)addContext(t.question,t.answer)
     restartTimer()
     renderHistory()
     main.scrollTop=main.scrollHeight
@@ -319,7 +376,17 @@ function complete(bot,answer,message,elapsed){
   if(elapsed)actions.append(element('small',elapsed))
   bot.append(actions)
 }
-let pairs=[], expires=0, timer
+let pairs=[], highlights=[], expires=0, timer
+function addContext(question,answer){
+  pairs.push([question,answer.slice(0,8000)])
+  if(pairs.length>5){
+    const excerpt=s=>s.replace(/\s+/g,' ').trim().slice(0,100)
+    highlights.push(pairs.shift().map(excerpt))
+    // Keep the original topic and the seven most recent older exchanges.
+    if(highlights.length>8)highlights.splice(1,1)
+  }
+  $('#context').textContent=highlights.length?'5 คู่ล่าสุด + ข้อความย่อ '+highlights.length+' คู่':'บริบท 5 คู่ล่าสุด'
+}
 function restartTimer(){
   clearTimeout(timer)
   expires=Date.now()+1800000
@@ -328,11 +395,13 @@ function restartTimer(){
 function forget(){
   clearTimeout(timer)
   pairs=[]
+  highlights=[]
+  $('#context').textContent='บริบท 5 คู่ล่าสุด'
   expires=0
 }
 function expire(){
   forget()
-  row('small','ล้างความจำแล้วหลังไม่มีข้อความ 30 นาที')
+  row('small','ล้างบริบทห้องแล้วหลังไม่มีข้อความ 30 นาที')
 }
 const picker=$('#model'),refresh=$('#refresh')
 let loading=false
@@ -451,7 +520,7 @@ $('form').onsubmit=async e=>{
   let answer='',buffer='',done=false,saveFailed=false
   try{
     const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message,pairs,chat,model:picker.value,...preferences()}),signal:request.signal})
+      body:JSON.stringify({message,pairs,highlights,notes:personalContext(),chat,model:picker.value,...preferences()}),signal:request.signal})
     if(!r.ok)throw Error()
     const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
     while(true){
@@ -483,8 +552,7 @@ $('form').onsubmit=async e=>{
     complete(bot,answer,message,elapsed())
     if(follow)main.scrollTop=main.scrollHeight
     if(!saveFailed)showHistory()
-    pairs.push([message,answer.slice(0,8000)])
-    pairs=pairs.slice(-5)
+    addContext(message,answer)
     restartTimer()
   }catch{
     if(active!==request)return

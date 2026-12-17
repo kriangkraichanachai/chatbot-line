@@ -15,7 +15,8 @@ test('only five completed pairs survive, reset and expiry clear context', async 
   runInNewContext(html.split('<script>')[1].split('</script>')[0], {
     document:{querySelector:select,querySelectorAll:()=>[],createElement:()=>({...select('row')})},
     AbortController, TextDecoderStream,setInterval,clearInterval,
-    localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},
+    confirm:()=>true,
+    localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)},
     setTimeout(fn,ms){assert.equal(ms,1800000);expire=fn},clearTimeout(){},
     async fetch(path,options){
       if(path==='/history')return Response.json([])
@@ -42,10 +43,32 @@ test('only five completed pairs survive, reset and expiry clear context', async 
   assert.equal(sent.model,'first')
   assert.equal(sent.instructions,'ตอบสั้น')
   assert.deepEqual(sent.pairs.map(pair=>pair[0]),['1','2','3','4','5'])
+  assert.deepEqual(sent.highlights,[['0','ok']])
+  assert.equal(sent.notes,'')
+  select('#notes').value='ชื่อมะลิ'
+  select('#useNotes').checked=true
+  select('#saveMemory').onclick()
   expire()
   await send('after expiry')
   assert.deepEqual(sent.pairs,[])
+  assert.deepEqual(sent.highlights,[])
+  assert.equal(sent.notes,'ชื่อมะลิ')
   await send('/reset')
   await send('after reset')
   assert.deepEqual(sent.pairs,[])
+  assert.equal(sent.notes,'ชื่อมะลิ')
+  select('#remember').onclick()
+  select('#useNotes').checked=false
+  select('#saveMemory').onclick()
+  await send('disabled')
+  assert.equal(sent.notes,'')
+  select('#deleteMemory').onclick()
+  assert.equal(stored.has('chat.notes'),false)
+  for(let i=0;i<16;i++)await send('x'.repeat(120))
+  assert.equal(sent.highlights.length,8)
+  assert.equal(sent.highlights[0][0],'after reset')
+  assert.equal(sent.highlights[7][0].length,100)
+  await send('/reset')
+  await send('new room')
+  assert.deepEqual(sent.highlights,[])
 })
