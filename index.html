@@ -1,66 +1,93 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>แป้งเอ๋อ · Ollama</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f8f9f6;color:#202e29;font:16px/1.65 "Leelawadee UI",Tahoma,sans-serif;height:100dvh;display:flex;flex-direction:column}
-button,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid #dce2db;background:white;border-radius:13px;padding:9px 16px}
-button:hover{background:#e7f2ea}
-button:disabled{opacity:.45;cursor:default}
-header,form,header b,section{display:flex;align-items:center;gap:12px}
-header{padding:17px 4%;border-bottom:1px solid #e4e8e1;font-size:14px}
-header b{font:600 19px system-ui}
-header button{margin-left:auto}
-svg{width:36px;height:36px;vertical-align:middle}
-#status{color:#626b66;font-size:13px}
-#status.ready{color:#147253}
-main{overflow:auto;flex:1;display:flex;flex-direction:column;padding:0 18px}
-#intro{margin:auto;text-align:center;padding:30px 0}
-#intro svg{width:70px;height:70px}
-h1{font-size:clamp(26px,5vw,38px);margin:16px 0 3px;letter-spacing:-.6px}
-p{margin:0;color:#65726b}
-section{justify-content:center;flex-wrap:wrap;margin-top:28px;gap:8px}
-section button{font-size:14px}
-#log,footer{width:min(760px,100%);margin:0 auto}
-#log:empty,[hidden]{display:none}
-article{margin:24px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-article.user{background:#dff0e7;border-radius:19px 19px 4px 19px;padding:10px 17px;width:fit-content;max-width:85%;margin-left:auto}
-article.bot:before{content:attr(data-model);display:block;font:bold 13px system-ui;color:#147253;margin-bottom:7px}
-small{display:block;color:#895222}
-footer{padding:12px 15px 17px;text-align:center;font-size:12px;color:#65726b}
-form{background:white;border:1px solid #d9e2da;border-radius:24px;box-shadow:0 5px 23px #173c2810;padding:12px;margin-bottom:10px;align-items:flex-end}
-form:focus-within{border-color:#59977e}
-textarea{resize:none;flex:1;min-width:0;max-height:150px;border:none;outline:none;padding:8px;color:#202e29;font-size:16px}
-#send{background:#146749;color:white;border:none;font:24px system-ui;width:44px;height:44px;border-radius:50%;padding:0}
-@media(max-width:520px){header{flex-wrap:wrap;gap:6px}#status{order:3;width:100%}section{margin-top:14px}#intro{padding:14px 0}header button{padding:6px 10px}}
-header #reset{margin-left:0}
-dialog{width:min(92vw,520px);max-height:80dvh;border:0;border-radius:22px;color:inherit;padding:22px}
-dialog::backdrop{background:#10291e66}
-dialog h2{margin:0 0 16px}
-#close{float:right}
-#list>div{display:flex;align-items:center;border-top:1px solid #e4e8e1;padding:6px 0}
-#list button{border:0;text-align:left}
-#list button:first-child{flex:1;overflow-wrap:anywhere}
-#list button:last-child{color:#a13e30}
-#list time{display:block;font-size:12px;color:#65726b}
-#personality{margin-left:0}
-#settings label{display:block;margin:14px 0}
-#settings select,#settings textarea{display:block;width:100%;font:inherit;border:1px solid #abc1b4;border-radius:12px;padding:10px;margin-top:5px;background:white}
-#settings textarea:focus{outline:2px solid #146749}
-#saveStyle{background:#146749;color:white;float:right}
-#settings p{font-size:13px;margin-bottom:18px}
-@media(max-width:600px){header{flex-wrap:wrap}header b{width:100%}#status{order:0;width:auto;font-size:11px}header button{font-size:12px;padding:6px}}
-#models{display:flex;align-items:center;gap:8px;text-align:left;margin:0 0 8px 6px;font-size:14px}
-#model{min-width:0;max-width:55%;font:inherit;color:#146749;background:white;border:1px solid #d9e2da;padding:5px 9px;border-radius:10px}
-#refresh{font-size:13px;padding:5px 10px}
+:root{--bg:#fffbfd;--side:#fff0f5;--paper:white;--ink:#422d3a;--muted:#806575;--line:#f0dae4;--pink:#b43469;--soft:#ffe0ec;--shadow:#a12d5b12}
+html.dark{color-scheme:dark;--bg:#201920;--side:#2d202a;--paper:#352834;--ink:#fff2fa;--muted:#d9bacb;--line:#56394b;--pink:#ffa5ca;--soft:#542e42;--shadow:#0002}
+body{margin:0;height:100dvh;display:flex;font:16px/1.6 "Leelawadee UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,textarea,input{font:inherit;color:inherit;background:transparent;border:none;border-radius:12px;padding:8px 12px}
+button,select{cursor:pointer}button:hover,button.current{background:var(--soft);color:var(--pink)}
+:focus-visible{outline:2px solid var(--pink)}:disabled{opacity:.6;cursor:default}
+aside{width:272px;background:var(--side);border-right:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+.brand,header,.line,form,.profile,.actions{display:flex;align-items:center;gap:8px}
+.brand{font-weight:bold;font-size:21px}.brand svg,.profile svg{width:40px;height:40px}
+#reset,#send,#saveStyle{background:#bd4074;color:white;font-weight:bold}
+#reset:hover,#send:hover,#saveStyle:hover{background:#a12b5d}
+input,select,#settings textarea{background:var(--paper);border:1px solid var(--line);min-width:0}
+#list,main{overflow:auto;flex:1;min-height:0;scrollbar-width:thin}
+#list,.actions button,small,footer,.profile,header{font-size:14px;color:var(--muted)}
+#list h3{font-size:13px;margin:18px 8px 4px}
+.line{gap:0;color:var(--ink);flex-wrap:wrap}
+.line button:first-child{flex:1;min-width:0;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.menu{width:100%;background:var(--paper);border-radius:12px}.menu button{padding:8px}
+.profile{border-top:1px solid var(--line);padding-top:14px}.profile button,#theme{margin-left:auto}
+.workspace{flex:1;min-width:0;display:flex;flex-direction:column}
+header{padding:14px 4%;border-bottom:1px solid var(--line)}
+#model{max-width:40%;font-weight:bold;color:var(--ink)}#refresh,#theme,#history{font-size:21px;padding:4px 9px}
+.ready{color:#318063}.dark .ready{color:#83dbb9}
+main{display:flex;flex-direction:column}
+#intro{margin:auto;text-align:center;padding:32px 14px}
+.hero{width:214px;max-width:65vw}
+h1{font-size:clamp(25px,3vw,36px);line-height:1.4;margin:6px 0}h1 span{color:var(--pink)}
+p{margin:4px 0 26px;color:var(--muted)}
+section{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+section button,form,dialog{background:var(--paper);border:1px solid var(--line);box-shadow:0 8px 30px var(--shadow)}
+section button{font-size:14px;padding:12px 16px;border-radius:24px}
+section button:before{content:attr(data-icon);margin-right:7px}
+#log,footer{width:min(800px,94%);margin-inline:auto}
+#log:empty{display:none}article{margin:25px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.user{width:fit-content;max-width:86%;margin-left:auto;background:var(--soft);padding:12px 18px;border-radius:20px 20px 4px 20px}
+.bot:before{content:"🌸  " attr(data-model);display:block;color:var(--pink);font-weight:bold;margin-bottom:8px}
+.user:before{content:"คุณ";display:block;color:var(--pink);font-size:13px}
+.actions{margin-top:6px;flex-wrap:wrap;gap:2px}.actions button{padding:5px 8px}
+pre,.grid{overflow:auto;white-space:pre;margin:10px 0}pre,code{background:var(--side);border-radius:8px;padding:3px}pre{padding:14px}
+table{border-collapse:collapse}th,td{padding:6px 12px;border:1px solid var(--line)}th{background:var(--side)}
+footer{text-align:center;padding:12px 0 18px;font-size:12px}
+form{border-radius:24px;padding:12px;margin-bottom:10px;align-items:flex-end}
+form:focus-within{border-color:var(--pink);outline:1px solid var(--pink)}
+form textarea:focus-visible{outline:none}
+textarea{resize:none;flex:1;min-width:0;font-size:16px;max-height:24dvh}
+#send{border-radius:50%;width:44px;height:44px;font-size:22px;padding:0}
+dialog{color:inherit;border-radius:22px;width:min(430px,94vw);padding:24px}dialog::backdrop,#shade{background:#30152455}
+#settings select,#settings textarea{display:block;width:100%;margin:6px 0 18px}
+#shade,#dismiss{display:none}
+@media(min-width:761px){body.fold aside{display:none}}
+@media(max-width:760px){
+aside{display:none;position:fixed;inset:0 auto 0 0;z-index:3;max-width:90vw}
+body.drawer aside{display:flex}body.drawer #shade{display:block;position:fixed;inset:0;z-index:2;border-radius:0}
+#dismiss{display:block;margin-left:auto}header{flex-wrap:wrap;padding:8px;gap:3px}
+#status{order:5;width:100%;text-align:center;font-size:12px}
+#intro{padding:12px}.hero{width:145px}section{flex-direction:column;align-items:center;gap:6px}section button{padding:7px 12px}
+footer{font-size:11px;padding:6px 0 10px}form{padding:7px}#log{padding:0 8px}
+}
 </style>
-<header><b><svg viewBox="0 0 48 48"><g id="mark"><rect width="48" height="48" rx="15" fill="#146749"/><path d="M10 24h6l4-11 7 22 5-11h6" fill="none" stroke="#efffba" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>แป้งเอ๋อ</b>
-<span id="status" role="status">กำลังตรวจสอบ Ollama…</span><button id="history">ประวัติ</button><button id="personality">บุคลิก AI</button><button id="reset">＋ แชตใหม่</button></header>
-<dialog aria-labelledby="heading"><button id="close">ปิด</button><h2 id="heading">ประวัติแชต</h2>
-<div id="list"></div></dialog>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<path id="petal" d="M0 0Q-17-12-6-22L0-18 5-23Q17-13 0 0" fill="#ff9fc3"/>
+<g id="flower"><use href="#petal" transform="rotate(0)"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="5" fill="#ffdf92"/></g>
+<g id="cat">
+<circle r="69" fill="#ffd9e9"/>
+<path d="M-49-9Q-56-68-23-37Q0-44 23-37Q56-68 49-9C79 58-79 58-49-9Z" fill="#fffdfb" stroke="#6c4255" stroke-width="3"/>
+<g fill="#ffb5ce"><circle cx="-31" cy="10" r="8"/><circle cx="31" cy="10" r="8"/></g>
+<g fill="#583848"><ellipse cx="-19" rx="4" ry="6"/><ellipse cx="19" rx="4" ry="6"/></g>
+<path d="M-9 9Q-5 16 0 8Q5 16 9 9" stroke="#583848" fill="none" stroke-width="3" stroke-linecap="round"/>
+<use href="#flower" transform="translate(36 -31) scale(.72)"/>
+</g></defs></svg>
+<button id="shade" aria-label="ปิดประวัติ"></button>
+<aside>
+<div class="brand"><svg viewBox="-70 -70 140 140"><use href="#cat"/></svg>แป้งเอ๋อ<button id="dismiss" aria-label="ปิดเมนู">×</button></div>
+<button id="reset">＋ แชตใหม่</button>
+<input id="search" type="search" placeholder="ค้นหาชื่อแชต" aria-label="ค้นหาชื่อแชต">
+<div id="list" aria-label="ประวัติแชต"></div>
+<div class="profile"><svg viewBox="-25 -25 50 50"><use href="#flower"/></svg>คุณ<button id="personality">⚙ บุคลิก AI</button></div>
+</aside>
+<div class="workspace">
+<header><button id="history" aria-label="สลับประวัติแชต">☰</button>
+<select id="model" aria-label="โมเดล" disabled></select><button id="refresh" title="รีเฟรชรายชื่อโมเดล">↻</button>
+<span id="status" role="status">กำลังตรวจสอบ Ollama…</span><button id="theme" aria-label="สลับโหมดสว่างและมืด">☾</button></header>
 <dialog id="settings" aria-labelledby="styleTitle">
 <button id="cancelStyle" style="float:right">ปิด</button><h2 id="styleTitle">บุคลิก AI</h2>
 <label>รูปแบบการตอบ<select id="tone"><option value="friendly">เป็นกันเอง</option><option value="formal">สุภาพเป็นทางการ</option><option value="tutor">ครูสอนทีละขั้น</option></select></label>
@@ -70,15 +97,18 @@ dialog h2{margin:0 0 16px}
 <button id="saveStyle">บันทึก</button><button id="defaultStyle">คืนค่าเริ่มต้น</button>
 </dialog>
 <main>
-<div id="intro"><svg viewBox="0 0 48 48"><use href="#mark"/></svg>
-<h1>วันนี้อยากคุยเรื่องอะไร?</h1>
-<p>คุยกับโมเดลจาก Ollama บนเครื่องของคุณ</p>
-<section><button>ช่วยคิดเมนูมื้อเย็น</button><button>อธิบาย AI แบบง่าย ๆ</button><button>แนะนำวิธีฝึกภาษาอังกฤษ</button></section></div>
+<div id="intro">
+<svg class="hero" viewBox="-115 -82 230 164" aria-hidden="true"><use href="#cat"/>
+<use href="#flower" transform="translate(-83 -36) scale(.58)"/><use href="#flower" transform="translate(85 28) scale(.66)"/>
+<use href="#petal" transform="translate(79 -31) rotate(42) scale(.7)"/><use href="#petal" transform="translate(-86 39) rotate(-48) scale(.6)"/></svg>
+<h1>สวัสดีค่ะ <span>แป้งเอ๋อ</span> เอง</h1>
+<p>วันนี้อยากให้แป้งช่วยอะไรดีคะ?</p>
+<section><button data-icon="🍱">ช่วยคิดเมนูมื้อเย็น</button><button data-icon="💡">อธิบาย AI แบบง่าย ๆ</button><button data-icon="📚">แนะนำวิธีฝึกภาษาอังกฤษ</button></section></div>
 <div id="log" role="log" aria-label="บทสนทนา"></div>
 </main>
-<footer><div id="models"><label for="model">โมเดล</label><select id="model" disabled></select><button id="refresh">↻ รีเฟรช</button></div>
+<footer>
 <form><textarea aria-label="ข้อความ" placeholder="พิมพ์ข้อความที่นี่…" rows="1" maxlength="8000" autofocus></textarea><button id="send" disabled aria-label="ส่งข้อความ">↑</button></form>
-บันทึกแชตในเครื่อง · ใช้บริบท 5 คู่ล่าสุด · พัก 30 นาทีแล้วล้างบริบท</footer>
+บันทึกแชตในเครื่อง · ใช้บริบท 5 คู่ล่าสุด · พัก 30 นาทีแล้วล้างบริบท</footer></div>
 <script>
 const $ = s=>document.querySelector(s)
 const input=$('footer textarea'),send=$('#send'),log=$('#log'),main=$('main')
@@ -112,54 +142,183 @@ $('#saveStyle').onclick=()=>{
 }
 let active
 let chat=null
-const dialog=$('dialog'),list=$('#list')
-$('#close').onclick=()=>dialog.close()
-async function historyRequest(path='',method='GET'){
-  const response=await fetch('/history'+path,{method})
+const list=$('#list'),search=$('#search')
+function theme(dark){
+  $('html').classList.toggle('dark',dark)
+  $('#theme').textContent=dark?'☀':'☾'
+  try{localStorage.setItem('chat.theme',dark?'dark':'light')}catch{}
+}
+try{theme(localStorage.getItem('chat.theme')==='dark')}catch{}
+$('#theme').onclick=()=>theme($('#theme').textContent==='☾')
+function drawer(open){
+  $('body').classList.toggle('drawer',open)
+  $('.workspace').inert=open
+  if(open)search.focus()
+  else input.focus()
+}
+$('#history').onclick=()=>{
+  if(matchMedia('(max-width:760px)').matches)drawer(true)
+  else $('body').classList.toggle('fold')
+}
+$('#dismiss').onclick=$('#shade').onclick=()=>drawer(false)
+globalThis.addEventListener?.('resize',()=>{
+  if(innerWidth>760&&$('.workspace').inert)drawer(false)
+})
+document.onkeydown=e=>{if(e.key==='Escape'&&!settings.open)drawer(false)}
+function element(tag,text=''){
+  const node=document.createElement(tag)
+  node.textContent=text
+  return node
+}
+function button(label,action){
+  const node=element('button',label)
+  node.onclick=action
+  return node
+}
+async function historyRequest(path='',method='GET',data){
+  const response=await fetch('/history'+path,{method,...(data?{
+    body:JSON.stringify(data),headers:{'Content-Type':'application/json'}
+  }:{})})
   if(!response.ok)throw Error()
   return response.json()
 }
+let chats=[],revision=0,opening=0
 async function showHistory(){
-  list.textContent='กำลังโหลด…'
+  const version=++revision
   try{
-    const chats=await historyRequest()
-    list.textContent=chats.length?'':'ยังไม่มีแชตที่บันทึกไว้'
-    for(const item of chats){
-      const line=document.createElement('div')
-      const open=document.createElement('button'),del=document.createElement('button')
-      const time=document.createElement('time')
-      time.textContent=new Date(item.updated).toLocaleString('th-TH')
-      open.textContent=item.title
-      open.append(time)
-      open.onclick=async()=>{
-        try{
-          const turns=await historyRequest('/'+item.chat)
-          if(!dialog.open)return
-          if(!turns.length)return showHistory()
-          dialog.close()
-          $('#reset').onclick()
-          chat=item.chat
-          $('#intro').hidden=true
-          for(const t of turns){row('user',t.question);row('bot',t.answer,t.model)}
-          pairs=turns.slice(-5).map(t=>[t.question,t.answer.slice(0,8000)])
-          restartTimer()
-        }catch{list.textContent='เปิดแชตไม่ได้ กรุณาลองใหม่'}
-      }
-      del.textContent='ลบ'
-      del.onclick=async()=>{
-        if(!confirm('ลบประวัติแชตนี้ถาวรหรือไม่?'))return
-        try{
-          await historyRequest('/'+item.chat,'DELETE')
-          if(chat===item.chat)$('#reset').onclick()
-          await showHistory()
-        }catch{list.textContent='ลบไม่ได้ กรุณาลองใหม่'}
-      }
-      line.append(open,del)
-      list.append(line)
-    }
+    const result=await historyRequest()
+    if(version!==revision)return
+    chats=result
+    renderHistory()
   }catch{list.textContent='โหลดประวัติไม่ได้ กรุณาลองใหม่'}
 }
-$('#history').onclick=()=>{dialog.showModal();showHistory()}
+async function openChat(item){
+  if(active)return
+  const version=++opening
+  try{
+    const turns=await historyRequest('/'+item.chat)
+    if(version!==opening||active)return
+    if(!turns.length)return showHistory()
+    $('#reset').onclick()
+    chat=item.chat
+    $('#intro').hidden=true
+    for(const t of turns){
+      row('user',t.question)
+      complete(row('bot','',t.model),t.answer,t.question)
+    }
+    pairs=turns.slice(-5).map(t=>[t.question,t.answer.slice(0,8000)])
+    restartTimer()
+    renderHistory()
+    main.scrollTop=main.scrollHeight
+  }catch{list.textContent='เปิดแชตไม่ได้ กรุณาลองใหม่'}
+}
+async function change(item,data){
+  try{
+    await historyRequest('/'+item.chat,data?'PATCH':'DELETE',data)
+    if(!data&&chat===item.chat)$('#reset').onclick()
+    await showHistory()
+  }catch{alert('บันทึกการเปลี่ยนแปลงไม่ได้')}
+}
+function renderHistory(){
+  list.replaceChildren()
+  const today=new Date(),yesterday=new Date()
+  yesterday.setDate(today.getDate()-1)
+  let previous
+  for(const item of chats){
+    if(!item.title.toLowerCase().includes(search.value.trim().toLowerCase()))continue
+    const date=new Date(item.updated)
+    const group=item.pinned?'ปักหมุด':date.toDateString()===today.toDateString()?'วันนี้':
+      date.toDateString()===yesterday.toDateString()?'เมื่อวาน':date.toLocaleDateString('th-TH',{dateStyle:'medium'})
+    if(group!==previous)list.append(element('h3',group))
+    previous=group
+    const line=element('div'),menu=element('div')
+    line.className='line'
+    menu.className='menu'
+    menu.hidden=true
+    const open=button(item.title,()=>openChat(item))
+    open.title=item.title
+    open.classList.toggle('current',chat===item.chat)
+    const more=button('•••',()=>menu.hidden=!menu.hidden)
+    open.disabled=more.disabled=!!active
+    more.setAttribute('aria-label','จัดการ '+item.title)
+    menu.append(button(item.pinned?'เลิกปักหมุด':'ปักหมุด',()=>change(item,{pinned:!item.pinned})),
+      button('เปลี่ยนชื่อ',()=>{
+        const title=prompt('ชื่อแชตไม่เกิน 100 ตัวอักษร',item.title)?.trim()
+        if(title?.length>100)return alert('ชื่อยาวเกิน 100 ตัวอักษร')
+        if(title)change(item,{title})
+      }),button('ลบ',()=>{
+        if(confirm('ลบแชตนี้ถาวรหรือไม่?'))change(item)
+      }))
+    line.append(open,more,menu)
+    list.append(line)
+  }
+  if(!previous)list.textContent=search.value?'ไม่พบแชต':'ยังไม่มีแชตที่บันทึกไว้'
+}
+search.oninput=renderHistory
+showHistory()
+function inline(parent,line){
+  for(const part of line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)){
+    if(part.startsWith('**')&&part.endsWith('**')&&part.length>4)parent.append(element('strong',part.slice(2,-2)))
+    else if(part.startsWith('`')&&part.endsWith('`')&&part.length>2)parent.append(element('code',part.slice(1,-1)))
+    else parent.append(part)
+  }
+}
+function markdown(parent,text){
+  const lines=text.split(/\r?\n/)
+  const cells=s=>s.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim())
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i]
+    if(line.startsWith('```')){
+      const code=[]
+      while(++i<lines.length&&!lines[i].startsWith('```'))code.push(lines[i])
+      parent.append(element('pre',code.join('\n')))
+    }else if(line.includes('|')&&lines[i+1]?.includes('|')&&cells(lines[i+1]).every(c=>/^:?-{3,}:?$/.test(c))){
+      const grid=element('div'),table=element('table')
+      grid.className='grid'
+      function addRow(s,tag){
+        const tr=element('tr')
+        for(const value of cells(s)){
+          const cell=element(tag)
+          inline(cell,value)
+          tr.append(cell)
+        }
+        table.append(tr)
+      }
+      addRow(line,'th')
+      i++
+      while(lines[i+1]?.includes('|'))addRow(lines[++i],'td')
+      grid.append(table)
+      parent.append(grid)
+    }else{
+      const block=element(/^#{1,6} /.test(line)?'h3':'div')
+      inline(block,line.replace(/^#{1,6} /,'').replace(/^[-*] /,'• ')||'\u00a0')
+      parent.append(block)
+    }
+  }
+}
+function draft(message){
+  if(active)return
+  input.value=message
+  resize()
+  input.focus()
+}
+function complete(bot,answer,message,elapsed){
+  bot.replaceChildren()
+  markdown(bot,answer)
+  const actions=element('div')
+  actions.className='actions'
+  const copy=button('คัดลอก',async()=>{
+    try{await navigator.clipboard.writeText(answer);copy.textContent='คัดลอกแล้ว'}
+    catch{copy.textContent='คัดลอกไม่ได้'}
+  })
+  actions.append(copy,button('↻ ตอบใหม่',()=>{
+    if(active||loading||!picker.value)return
+    draft(message)
+    $('form').requestSubmit()
+  }))
+  if(elapsed)actions.append(element('small',elapsed))
+  bot.append(actions)
+}
 let pairs=[], expires=0, timer
 function restartTimer(){
   clearTimeout(timer)
@@ -230,7 +389,10 @@ document.querySelectorAll('section button').forEach(b=>b.onclick=()=>{
   input.focus()
 })
 $('#reset').onclick=()=>{
+  opening++
   chat=null
+  drawer(false)
+  renderHistory()
   forget()
   active?.abort()
   active=null
@@ -240,6 +402,7 @@ $('#reset').onclick=()=>{
   idle()
 }
 function idle(){
+  renderHistory()
   $('#history').disabled=false
   send.textContent='↑'
   send.setAttribute('aria-label','ส่งข้อความ')
@@ -252,6 +415,12 @@ function row(type,text,model){
   if(type==='bot')el.setAttribute('data-model',model && model!=='Local Chat' ? 'แป้งเอ๋อ · '+model : 'แป้งเอ๋อ')
   el.className=type
   el.textContent=text
+  if(type==='user'){
+    const actions=element('div')
+    actions.className='actions'
+    actions.append(button('แก้ไขแล้วส่งใหม่',()=>draft(text)))
+    el.append(actions)
+  }
   log.append(el)
   main.scrollTop=main.scrollHeight
   return el
@@ -264,7 +433,9 @@ $('form').onsubmit=async e=>{
   if(message==='/reset')return $('#reset').onclick()
   if(loading||!picker.value)return
   if(expires && Date.now()>=expires)expire()
+  opening++
   const request=active=new AbortController()
+  renderHistory()
   lockModels()
   $('#history').disabled=true
   $('#intro').hidden=true
@@ -274,7 +445,10 @@ $('form').onsubmit=async e=>{
   resize()
   send.textContent='■'
   send.setAttribute('aria-label','หยุดตอบ')
-  let answer='',buffer='',done=false
+  const start=Date.now()
+  const elapsed=()=>((Date.now()-start)/1000).toFixed(1)+' วินาที'
+  const tick=setInterval(()=>{if(!answer)bot.textContent='กำลังคิด… '+elapsed()},500)
+  let answer='',buffer='',done=false,saveFailed=false
   try{
     const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({message,pairs,chat,model:picker.value,...preferences()}),signal:request.signal})
@@ -294,7 +468,8 @@ $('form').onsubmit=async e=>{
         if(done && active===request){
           if(data.model)bot.setAttribute('data-model',data.model==='Local Chat'?'แป้งเอ๋อ':'แป้งเอ๋อ · '+data.model)
           if(data.chat)chat=data.chat
-          if(data.saveFailed)row('small','บันทึกไม่ได้ โปรดเริ่มแชตใหม่หรือตรวจพื้นที่ดิสก์')
+          saveFailed=data.saveFailed
+          if(saveFailed)row('small','บันทึกไม่ได้ โปรดเริ่มแชตใหม่หรือตรวจพื้นที่ดิสก์')
         }
       }
       const follow=main.scrollHeight-main.scrollTop-main.clientHeight<100
@@ -304,6 +479,10 @@ $('form').onsubmit=async e=>{
     }
     if(!done||!answer)throw Error()
     if(active!==request||request.signal.aborted)return
+    const follow=main.scrollHeight-main.scrollTop-main.clientHeight<100
+    complete(bot,answer,message,elapsed())
+    if(follow)main.scrollTop=main.scrollHeight
+    if(!saveFailed)showHistory()
     pairs.push([message,answer.slice(0,8000)])
     pairs=pairs.slice(-5)
     restartTimer()
@@ -316,6 +495,7 @@ $('form').onsubmit=async e=>{
     if(!answer&&!input.value)input.value=message
     main.scrollTop=main.scrollHeight
   }finally{
+    clearInterval(tick)
     if(active===request){active=null;idle()}
   }
 }

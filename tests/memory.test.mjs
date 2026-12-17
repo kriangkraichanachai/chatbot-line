@@ -14,10 +14,11 @@ test('only five completed pairs survive, reset and expiry clear context', async 
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
   runInNewContext(html.split('<script>')[1].split('</script>')[0], {
     document:{querySelector:select,querySelectorAll:()=>[],createElement:()=>({...select('row')})},
-    AbortController, TextDecoderStream,
+    AbortController, TextDecoderStream,setInterval,clearInterval,
     localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},
     setTimeout(fn,ms){assert.equal(ms,1800000);expire=fn},clearTimeout(){},
     async fetch(path,options){
+      if(path==='/history')return Response.json([])
       if(path==='/models')return Response.json(['first','second'])
       sent=JSON.parse(options.body)
       return Response.json({message:{content:'ok'},done:true})

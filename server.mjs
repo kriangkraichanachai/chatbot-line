@@ -31,6 +31,17 @@ const server = createServer(async (req, res) => {
     if(req.method==='GET' && req.url==='/history') return json(history.list())
     const route=req.url.match(/^\/history\/([a-f0-9-]{36})$/)
     if(route && req.method==='GET') return json(history.read(route[1]))
+    if(route && req.method==='PATCH'){
+      if(req.headers['content-type']!=='application/json')return fail(415)
+      req.setEncoding('utf8')
+      let data=''
+      for await(const chunk of req){
+        data+=chunk
+        if(data.length>1024)return fail(413)
+      }
+      try{return history.update(route[1],JSON.parse(data)??{})?json(true):fail(400)}
+      catch{return fail(400)}
+    }
     if(route && req.method==='DELETE') return json(history.remove(route[1]))
     if (req.method === 'GET' && req.url === '/') {
       return res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'}).end(page)
