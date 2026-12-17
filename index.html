@@ -1,0 +1,284 @@
+﻿<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Chat · Qwen3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f9f6;color:#202e29;font:16px/1.65 "Leelawadee UI",Tahoma,sans-serif;height:100dvh;display:flex;flex-direction:column}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #dce2db;background:white;border-radius:13px;padding:9px 16px}
+button:hover{background:#e7f2ea}
+button:disabled{opacity:.45;cursor:default}
+header,form,header b,section{display:flex;align-items:center;gap:12px}
+header{padding:17px 4%;border-bottom:1px solid #e4e8e1;font-size:14px}
+header b{font:600 19px system-ui}
+header button{margin-left:auto}
+svg{width:36px;height:36px;vertical-align:middle}
+#status{color:#626b66;font-size:13px}
+#status.ready{color:#147253}
+main{overflow:auto;flex:1;display:flex;flex-direction:column;padding:0 18px}
+#intro{margin:auto;text-align:center;padding:30px 0}
+#intro svg{width:70px;height:70px}
+h1{font-size:clamp(26px,5vw,38px);margin:16px 0 3px;letter-spacing:-.6px}
+p{margin:0;color:#65726b}
+section{justify-content:center;flex-wrap:wrap;margin-top:28px;gap:8px}
+section button{font-size:14px}
+#log,footer{width:min(760px,100%);margin:0 auto}
+#log:empty,[hidden]{display:none}
+article{margin:24px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+article.user{background:#dff0e7;border-radius:19px 19px 4px 19px;padding:10px 17px;width:fit-content;max-width:85%;margin-left:auto}
+article.bot:before{content:"Qwen3";display:block;font:bold 13px system-ui;color:#147253;margin-bottom:7px}
+small{display:block;color:#895222}
+footer{padding:12px 15px 17px;text-align:center;font-size:12px;color:#65726b}
+form{background:white;border:1px solid #d9e2da;border-radius:24px;box-shadow:0 5px 23px #173c2810;padding:12px;margin-bottom:10px;align-items:flex-end}
+form:focus-within{border-color:#59977e}
+textarea{resize:none;flex:1;min-width:0;max-height:150px;border:none;outline:none;padding:8px;color:#202e29;font-size:16px}
+#send{background:#146749;color:white;border:none;font:24px system-ui;width:44px;height:44px;border-radius:50%;padding:0}
+@media(max-width:520px){header{flex-wrap:wrap;gap:6px}#status{order:3;width:100%}section{margin-top:14px}#intro{padding:14px 0}header button{padding:6px 10px}}
+header #reset{margin-left:0}
+dialog{width:min(92vw,520px);max-height:80dvh;border:0;border-radius:22px;color:inherit;padding:22px}
+dialog::backdrop{background:#10291e66}
+dialog h2{margin:0 0 16px}
+#close{float:right}
+#list>div{display:flex;align-items:center;border-top:1px solid #e4e8e1;padding:6px 0}
+#list button{border:0;text-align:left}
+#list button:first-child{flex:1;overflow-wrap:anywhere}
+#list button:last-child{color:#a13e30}
+#list time{display:block;font-size:12px;color:#65726b}
+#personality{margin-left:0}
+#settings label{display:block;margin:14px 0}
+#settings select,#settings textarea{display:block;width:100%;font:inherit;border:1px solid #abc1b4;border-radius:12px;padding:10px;margin-top:5px;background:white}
+#settings textarea:focus{outline:2px solid #146749}
+#saveStyle{background:#146749;color:white;float:right}
+#settings p{font-size:13px;margin-bottom:18px}
+@media(max-width:600px){header{flex-wrap:wrap}header b{width:100%}#status{order:0;width:auto;font-size:11px}header button{font-size:12px;padding:6px}}
+</style>
+<header><b><svg viewBox="0 0 48 48"><g id="mark"><rect width="48" height="48" rx="15" fill="#146749"/><path d="M10 24h6l4-11 7 22 5-11h6" fill="none" stroke="#efffba" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Local Chat</b>
+<span id="status" role="status">กำลังตรวจสอบ Ollama…</span><button id="history">ประวัติ</button><button id="personality">บุคลิก AI</button><button id="reset">＋ แชตใหม่</button></header>
+<dialog aria-labelledby="heading"><button id="close">ปิด</button><h2 id="heading">ประวัติแชต</h2>
+<div id="list"></div></dialog>
+<dialog id="settings" aria-labelledby="styleTitle">
+<button id="cancelStyle" style="float:right">ปิด</button><h2 id="styleTitle">บุคลิก AI</h2>
+<label>รูปแบบการตอบ<select id="tone"><option value="friendly">เป็นกันเอง</option><option value="formal">สุภาพเป็นทางการ</option><option value="tutor">ครูสอนทีละขั้น</option></select></label>
+<label>คำแนะนำเพิ่มเติม<textarea id="instructions" rows="4" maxlength="500" placeholder="เช่น เรียกฉันว่าคุณต้น ตอบไม่เกิน 3 บรรทัด"></textarea></label>
+<p>ตั้งค่าได้สูงสุด 500 ตัวอักษร บันทึกในเบราว์เซอร์นี้และใช้กับข้อความถัดไปทุกห้อง โปรดอย่าใส่ข้อมูลลับ</p>
+<small id="styleError" role="alert"></small>
+<button id="saveStyle">บันทึก</button><button id="defaultStyle">คืนค่าเริ่มต้น</button>
+</dialog>
+<main>
+<div id="intro"><svg viewBox="0 0 48 48"><use href="#mark"/></svg>
+<h1>วันนี้อยากคุยเรื่องอะไร?</h1>
+<p>คุยกับ Qwen3 1.7B บนเครื่องของคุณ</p>
+<section><button>ช่วยคิดเมนูมื้อเย็น</button><button>อธิบาย AI แบบง่าย ๆ</button><button>แนะนำวิธีฝึกภาษาอังกฤษ</button></section></div>
+<div id="log" role="log" aria-label="บทสนทนา"></div>
+</main>
+<footer><form><textarea aria-label="ข้อความ" placeholder="พิมพ์ข้อความที่นี่…" rows="1" maxlength="8000" autofocus></textarea><button id="send" disabled aria-label="ส่งข้อความ">↑</button></form>
+บันทึกแชตในเครื่อง · ใช้บริบท 5 คู่ล่าสุด · พัก 30 นาทีแล้วล้างบริบท</footer>
+<script>
+const $ = s=>document.querySelector(s)
+const input=$('footer textarea'),send=$('#send'),log=$('#log'),main=$('main')
+const settings=$('#settings'),tone=$('#tone'),instructions=$('#instructions')
+const defaults={style:'friendly',instructions:''}
+function preferences(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('chat.persona'))
+    if(['friendly','formal','tutor'].includes(saved?.style)&&typeof saved.instructions==='string'&&saved.instructions.length<=500)
+      return {style:saved.style,instructions:saved.instructions}
+  }catch{}
+  return defaults
+}
+function setFields(value){
+  tone.value=value.style
+  instructions.value=value.instructions
+}
+$('#personality').onclick=()=>{
+  setFields(preferences())
+  $('#styleError').textContent=''
+  settings.showModal()
+}
+$('#defaultStyle').onclick=()=>setFields(defaults)
+$('#cancelStyle').onclick=()=>settings.close()
+$('#saveStyle').onclick=()=>{
+  try{
+    localStorage.setItem('chat.persona',JSON.stringify({style:tone.value,instructions:instructions.value.trim()}))
+    settings.close()
+    input.focus()
+  }catch{$('#styleError').textContent='บันทึกไม่ได้ กรุณาตรวจการตั้งค่าเบราว์เซอร์'}
+}
+let active
+let chat=null
+const dialog=$('dialog'),list=$('#list')
+$('#close').onclick=()=>dialog.close()
+async function historyRequest(path='',method='GET'){
+  const response=await fetch('/history'+path,{method})
+  if(!response.ok)throw Error()
+  return response.json()
+}
+async function showHistory(){
+  list.textContent='กำลังโหลด…'
+  try{
+    const chats=await historyRequest()
+    list.textContent=chats.length?'':'ยังไม่มีแชตที่บันทึกไว้'
+    for(const item of chats){
+      const line=document.createElement('div')
+      const open=document.createElement('button'),del=document.createElement('button')
+      const time=document.createElement('time')
+      time.textContent=new Date(item.updated).toLocaleString('th-TH')
+      open.textContent=item.title
+      open.append(time)
+      open.onclick=async()=>{
+        try{
+          const turns=await historyRequest('/'+item.chat)
+          if(!dialog.open)return
+          if(!turns.length)return showHistory()
+          dialog.close()
+          $('#reset').onclick()
+          chat=item.chat
+          $('#intro').hidden=true
+          for(const t of turns){row('user',t.question);row('bot',t.answer)}
+          pairs=turns.slice(-5).map(t=>[t.question,t.answer.slice(0,8000)])
+          restartTimer()
+        }catch{list.textContent='เปิดแชตไม่ได้ กรุณาลองใหม่'}
+      }
+      del.textContent='ลบ'
+      del.onclick=async()=>{
+        if(!confirm('ลบประวัติแชตนี้ถาวรหรือไม่?'))return
+        try{
+          await historyRequest('/'+item.chat,'DELETE')
+          if(chat===item.chat)$('#reset').onclick()
+          await showHistory()
+        }catch{list.textContent='ลบไม่ได้ กรุณาลองใหม่'}
+      }
+      line.append(open,del)
+      list.append(line)
+    }
+  }catch{list.textContent='โหลดประวัติไม่ได้ กรุณาลองใหม่'}
+}
+$('#history').onclick=()=>{dialog.showModal();showHistory()}
+let pairs=[], expires=0, timer
+function restartTimer(){
+  clearTimeout(timer)
+  expires=Date.now()+1800000
+  timer=setTimeout(expire,1800000)
+}
+function forget(){
+  clearTimeout(timer)
+  pairs=[]
+  expires=0
+}
+function expire(){
+  forget()
+  row('small','ล้างความจำแล้วหลังไม่มีข้อความ 30 นาที')
+}
+async function check(){
+  const ok=await fetch('/ready').then(r=>r.json()).catch(()=>false)
+  $('#status').classList.toggle('ready',ok)
+  $('#status').textContent=ok?'● พร้อมใช้งาน':'ตรวจสอบ Ollama และโมเดล'
+}
+check()
+function resize(){
+  input.style.height='auto'
+  input.style.height=input.scrollHeight+'px'
+  send.disabled=!active && !input.value.trim()
+}
+input.oninput=resize
+input.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+    e.preventDefault()
+    if(!active) $('form').requestSubmit()
+  }
+}
+document.querySelectorAll('section button').forEach(b=>b.onclick=()=>{
+  input.value=b.textContent
+  resize()
+  input.focus()
+})
+$('#reset').onclick=()=>{
+  chat=null
+  forget()
+  active?.abort()
+  active=null
+  log.replaceChildren()
+  $('#intro').hidden=false
+  input.value=''
+  idle()
+}
+function idle(){
+  $('#history').disabled=false
+  send.textContent='↑'
+  send.setAttribute('aria-label','ส่งข้อความ')
+  resize()
+  input.focus()
+  check()
+}
+function row(type,text){
+  const el=document.createElement('article')
+  el.className=type
+  el.textContent=text
+  log.append(el)
+  main.scrollTop=main.scrollHeight
+  return el
+}
+$('form').onsubmit=async e=>{
+  e.preventDefault()
+  if(active){active.abort();return}
+  const message=input.value.trim()
+  if(!message)return
+  if(message==='/reset')return $('#reset').onclick()
+  if(expires && Date.now()>=expires)expire()
+  const request=active=new AbortController()
+  $('#history').disabled=true
+  $('#intro').hidden=true
+  row('user',message)
+  const bot=row('bot','กำลังคิด…')
+  input.value=''
+  resize()
+  send.textContent='■'
+  send.setAttribute('aria-label','หยุดตอบ')
+  let answer='',buffer='',done=false
+  try{
+    const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message,pairs,chat,...preferences()}),signal:request.signal})
+    if(!r.ok)throw Error()
+    const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
+    while(true){
+      const chunk=await reader.read()
+      buffer+=chunk.value||''
+      const lines=buffer.split('\n')
+      buffer=chunk.done?'':lines.pop()
+      for(const line of lines){
+        if(!line.trim())continue
+        const data=JSON.parse(line)
+        if(data.error)throw Error()
+        answer+=data.message?.content||''
+        done=data.done
+        if(done && active===request){
+          if(data.chat)chat=data.chat
+          if(data.saveFailed)row('small','บันทึกไม่ได้ โปรดเริ่มแชตใหม่หรือตรวจพื้นที่ดิสก์')
+        }
+      }
+      const follow=main.scrollHeight-main.scrollTop-main.clientHeight<100
+      if(answer)bot.textContent=answer
+      if(follow)main.scrollTop=main.scrollHeight
+      if(chunk.done)break
+    }
+    if(!done||!answer)throw Error()
+    if(active!==request||request.signal.aborted)return
+    pairs.push([message,answer.slice(0,8000)])
+    pairs=pairs.slice(-5)
+    restartTimer()
+  }catch{
+    if(active!==request)return
+    bot.textContent=answer
+    const note=document.createElement('small')
+    note.textContent=request.signal.aborted?'หยุดตอบแล้ว':'ตอบไม่สำเร็จ ลองเปิด Ollama แล้วส่งอีกครั้ง'
+    bot.append(note)
+    if(!answer&&!input.value)input.value=message
+    main.scrollTop=main.scrollHeight
+  }finally{
+    if(active===request){active=null;idle()}
+  }
+}
+</script>
+</html>

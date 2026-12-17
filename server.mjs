@@ -1,0 +1,100 @@
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { openHistory } from './history.mjs'
+import { promptFor, directAnswer, foodConstraint } from './assistant.mjs'
+import { fileURLToPath } from 'node:url'
+
+const history = openHistory(fileURLToPath(new URL('chats.sqlite',import.meta.url)))
+
+const host = '127.0.0.1:3210'
+const api = 'http://127.0.0.1:11434/api/'
+const model = 'qwen3:1.7b'
+const page = readFileSync(new URL('index.html', import.meta.url))
+const server = createServer(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Frame-Options', 'DENY')
+  const fail = status => res.writeHead(status).end()
+  if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host)) return fail(403)
+  const stop = new AbortController()
+  res.on('close', () => stop.abort())
+  try {
+    const json = value => res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(value))
+    if(req.headers['sec-fetch-site']==='cross-site') return fail(403)
+    if(req.method==='GET' && req.url==='/history') return json(history.list())
+    const route=req.url.match(/^\/history\/([a-f0-9-]{36})$/)
+    if(route && req.method==='GET') return json(history.read(route[1]))
+    if(route && req.method==='DELETE') return json(history.remove(route[1]))
+    if (req.method === 'GET' && req.url === '/') {
+      return res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'}).end(page)
+    }
+    if (req.method === 'GET' && req.url === '/ready') {
+      const result = await fetch(api+'tags', {signal:AbortSignal.timeout(3000)})
+      const {models} = await result.json()
+      return res.end(JSON.stringify(models.some(m => m.name === model)))
+    }
+    if (req.method !== 'POST' || req.url !== '/chat') return fail(404)
+    if (req.headers['content-type'] !== 'application/json') return fail(415)
+    let content = ''
+    req.setEncoding('utf8')
+    for await (const part of req) {
+      content += part
+      if (content.length > 530000) return fail(413)
+    }
+    let body
+    try { body=JSON.parse(content) } catch { return fail(400) }
+    const {message,pairs,chat=null}=body??{}
+    if(chat!==null && (typeof chat!=='string'||!/^[a-f0-9-]{36}$/.test(chat)))return fail(400)
+    const valid=s=>typeof s==='string' && s.length<=8000 && s.trim()
+    if (!valid(message)||!Array.isArray(pairs)||pairs.length>5||
+      !pairs.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(valid))) return fail(400)
+    const system=promptFor(body.style,body.instructions)
+    if(!system)return fail(400)
+    function finish(data,answer){
+      if(stop.signal.aborted||!answer.trim())return res.end()
+      try { data.chat=history.save(chat,message,answer) }
+      catch { data.saveFailed=true }
+      return res.end(JSON.stringify(data)+'\n')
+    }
+    const direct=directAnswer(message,pairs,body.style)
+    if(direct){
+      res.writeHead(200, {'Content-Type':'application/x-ndjson'})
+      return finish({message:{content:direct},done:true},direct)
+    }
+    const upstream = await fetch(api+'chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      signal:AbortSignal.any([stop.signal, AbortSignal.timeout(180000)]),
+      body:JSON.stringify({model, think:false, stream:true, options:{temperature:0.3}, messages:[
+        {role:'system',content:[system,foodConstraint(message)].filter(Boolean).join('\n')},
+        ...pairs.flatMap(([question,answer])=>[
+          {role:'user',content:question},{role:'assistant',content:answer}
+        ]),
+        {role:'user',content:message}
+      ]})
+    })
+    if (!upstream.ok) return fail(502)
+    res.writeHead(200, {'Content-Type':'application/x-ndjson'})
+    let buffer='',answer=''
+    for await (const chunk of upstream.body.pipeThrough(new TextDecoderStream())){
+      buffer+=chunk
+      const lines=buffer.split('\n')
+      buffer=lines.pop()
+      for(const line of lines){
+        if(!line.trim())continue
+        const data=JSON.parse(line)
+        if(data.error)throw Error('Generation failed')
+        answer+=data.message?.content||''
+        if(data.done)return finish(data,answer)
+        res.write(line+'\n')
+      }
+    }
+    res.end()
+  } catch {
+    if (!res.headersSent && !res.destroyed) fail(503)
+    else res.destroy()
+  }
+})
+server.listen(3210,'127.0.0.1',()=>{
+  console.log('http://'+host+'   Ctrl+C to stop')
+  if (process.argv.includes('--open')) spawn('explorer.exe',['http://'+host],{windowsHide:true}).on('error',()=>console.log('Open the URL above'))
+})
