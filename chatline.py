@@ -9,7 +9,7 @@ def get_reply(message):
     payload = {
         "model": MODEL,
         "messages": [
-            {"role": "system", "content": "ตอบเป็นภาษาไทย สั้น ชัดเจน และเป็นกันเอง"},
+            {"role": "system", "content": "คุณชื่อแป้งเอ๋อ ตอบเป็นภาษาไทย สั้น ชัดเจน และเป็นกันเอง"},
             {"role": "user", "content": message},
         ],
         "think": False,
@@ -25,17 +25,17 @@ def get_reply(message):
 
 
 def main():
-    print("บอทพร้อมแล้ว! ถามได้เลย หรือพิมพ์ ออก")
+    print("แป้งเอ๋อพร้อมแล้ว! ถามได้เลย หรือพิมพ์ ออก")
     while True:
         message = input("คุณ: ").strip()
         if message == "ออก":
-            print("บอท: ไว้คุยกันใหม่ครับ")
+            print("แป้งเอ๋อ: ไว้คุยกันใหม่ครับ")
             break
         if not message:
             continue
         print("กำลังคิด...", flush=True)
         try:
-            print("บอท:", get_reply(message))
+            print("แป้งเอ๋อ:", get_reply(message))
         except HTTPError as error:
             if error.code == 404:
                 print(f"ยังไม่พบโมเดล ลองรัน ollama pull {MODEL}")

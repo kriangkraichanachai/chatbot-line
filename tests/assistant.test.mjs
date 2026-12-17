@@ -21,3 +21,9 @@ test('no invented shop hours or tracking IDs',()=>{
   assert.match(directAnswer('เลขพัสดุของฉันคืออะไร',[]),/ยังไม่มี/)
   assert.equal(directAnswer('ร้านเปิดกี่โมง',[['ร้านเปิด 9 โมง','ตกลง']]),null)
 })
+test('assistant name is stable across profiles',()=>{
+  for(const style of ['friendly','formal','tutor']){
+    assert.match(promptFor(style),/แป้งเอ๋อ/)
+    assert.match(directAnswer('คุณชื่ออะไร',[],style),/แป้งเอ๋อ/)
+  }
+})

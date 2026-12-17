@@ -9,7 +9,14 @@ const history = openHistory(fileURLToPath(new URL('chats.sqlite',import.meta.url
 
 const host = '127.0.0.1:3210'
 const api = 'http://127.0.0.1:11434/api/'
-const model = 'qwen3:1.7b'
+async function localModels(){
+  const result=await fetch(api+'tags',{signal:AbortSignal.timeout(5000)})
+  if(!result.ok)throw Error('Ollama unavailable')
+  const {models}=await result.json()
+  return models.filter(m=>typeof m.name==='string' && !m.remote_model && !m.remote_host &&
+    !/[:\-]cloud(?:$|:)/i.test(m.name) &&
+    (!m.capabilities || m.capabilities.includes('completion')))
+}
 const page = readFileSync(new URL('index.html', import.meta.url))
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
@@ -28,10 +35,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/') {
       return res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'}).end(page)
     }
-    if (req.method === 'GET' && req.url === '/ready') {
-      const result = await fetch(api+'tags', {signal:AbortSignal.timeout(3000)})
-      const {models} = await result.json()
-      return res.end(JSON.stringify(models.some(m => m.name === model)))
+    if (req.method === 'GET' && ['/ready','/models'].includes(req.url)) {
+      const models=await localModels()
+      return json(req.url==='/ready'?models.length>0:models.map(m=>m.name))
     }
     if (req.method !== 'POST' || req.url !== '/chat') return fail(404)
     if (req.headers['content-type'] !== 'application/json') return fail(415)
@@ -50,21 +56,26 @@ const server = createServer(async (req, res) => {
       !pairs.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(valid))) return fail(400)
     const system=promptFor(body.style,body.instructions)
     if(!system)return fail(400)
-    function finish(data,answer){
+    function finish(data,answer,source){
       if(stop.signal.aborted||!answer.trim())return res.end()
-      try { data.chat=history.save(chat,message,answer) }
+      data.model=source
+      try { data.chat=history.save(chat,message,answer,source) }
       catch { data.saveFailed=true }
       return res.end(JSON.stringify(data)+'\n')
     }
     const direct=directAnswer(message,pairs,body.style)
     if(direct){
       res.writeHead(200, {'Content-Type':'application/x-ndjson'})
-      return finish({message:{content:direct},done:true},direct)
+      return finish({message:{content:direct},done:true},direct,'Local Chat')
     }
+    const models=await localModels()
+    const model=body.model??'qwen3:1.7b'
+    const selected=models.find(m=>m.name===model)
+    if(!selected)return fail(409)
     const upstream = await fetch(api+'chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
       signal:AbortSignal.any([stop.signal, AbortSignal.timeout(180000)]),
-      body:JSON.stringify({model, think:false, stream:true, options:{temperature:0.3}, messages:[
+      body:JSON.stringify({model, think:selected.capabilities?.includes('thinking')?false:undefined, stream:true, options:{temperature:0.3}, messages:[
         {role:'system',content:[system,foodConstraint(message)].filter(Boolean).join('\n')},
         ...pairs.flatMap(([question,answer])=>[
           {role:'user',content:question},{role:'assistant',content:answer}
@@ -84,7 +95,7 @@ const server = createServer(async (req, res) => {
         const data=JSON.parse(line)
         if(data.error)throw Error('Generation failed')
         answer+=data.message?.content||''
-        if(data.done)return finish(data,answer)
+        if(data.done)return finish(data,answer,model)
         res.write(line+'\n')
       }
     }

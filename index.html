@@ -1,8 +1,8 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Local Chat · Qwen3</title>
+<title>แป้งเอ๋อ · Ollama</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f8f9f6;color:#202e29;font:16px/1.65 "Leelawadee UI",Tahoma,sans-serif;height:100dvh;display:flex;flex-direction:column}
@@ -28,7 +28,7 @@ section button{font-size:14px}
 #log:empty,[hidden]{display:none}
 article{margin:24px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 article.user{background:#dff0e7;border-radius:19px 19px 4px 19px;padding:10px 17px;width:fit-content;max-width:85%;margin-left:auto}
-article.bot:before{content:"Qwen3";display:block;font:bold 13px system-ui;color:#147253;margin-bottom:7px}
+article.bot:before{content:attr(data-model);display:block;font:bold 13px system-ui;color:#147253;margin-bottom:7px}
 small{display:block;color:#895222}
 footer{padding:12px 15px 17px;text-align:center;font-size:12px;color:#65726b}
 form{background:white;border:1px solid #d9e2da;border-radius:24px;box-shadow:0 5px 23px #173c2810;padding:12px;margin-bottom:10px;align-items:flex-end}
@@ -53,8 +53,11 @@ dialog h2{margin:0 0 16px}
 #saveStyle{background:#146749;color:white;float:right}
 #settings p{font-size:13px;margin-bottom:18px}
 @media(max-width:600px){header{flex-wrap:wrap}header b{width:100%}#status{order:0;width:auto;font-size:11px}header button{font-size:12px;padding:6px}}
+#models{display:flex;align-items:center;gap:8px;text-align:left;margin:0 0 8px 6px;font-size:14px}
+#model{min-width:0;max-width:55%;font:inherit;color:#146749;background:white;border:1px solid #d9e2da;padding:5px 9px;border-radius:10px}
+#refresh{font-size:13px;padding:5px 10px}
 </style>
-<header><b><svg viewBox="0 0 48 48"><g id="mark"><rect width="48" height="48" rx="15" fill="#146749"/><path d="M10 24h6l4-11 7 22 5-11h6" fill="none" stroke="#efffba" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Local Chat</b>
+<header><b><svg viewBox="0 0 48 48"><g id="mark"><rect width="48" height="48" rx="15" fill="#146749"/><path d="M10 24h6l4-11 7 22 5-11h6" fill="none" stroke="#efffba" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>แป้งเอ๋อ</b>
 <span id="status" role="status">กำลังตรวจสอบ Ollama…</span><button id="history">ประวัติ</button><button id="personality">บุคลิก AI</button><button id="reset">＋ แชตใหม่</button></header>
 <dialog aria-labelledby="heading"><button id="close">ปิด</button><h2 id="heading">ประวัติแชต</h2>
 <div id="list"></div></dialog>
@@ -69,11 +72,12 @@ dialog h2{margin:0 0 16px}
 <main>
 <div id="intro"><svg viewBox="0 0 48 48"><use href="#mark"/></svg>
 <h1>วันนี้อยากคุยเรื่องอะไร?</h1>
-<p>คุยกับ Qwen3 1.7B บนเครื่องของคุณ</p>
+<p>คุยกับโมเดลจาก Ollama บนเครื่องของคุณ</p>
 <section><button>ช่วยคิดเมนูมื้อเย็น</button><button>อธิบาย AI แบบง่าย ๆ</button><button>แนะนำวิธีฝึกภาษาอังกฤษ</button></section></div>
 <div id="log" role="log" aria-label="บทสนทนา"></div>
 </main>
-<footer><form><textarea aria-label="ข้อความ" placeholder="พิมพ์ข้อความที่นี่…" rows="1" maxlength="8000" autofocus></textarea><button id="send" disabled aria-label="ส่งข้อความ">↑</button></form>
+<footer><div id="models"><label for="model">โมเดล</label><select id="model" disabled></select><button id="refresh">↻ รีเฟรช</button></div>
+<form><textarea aria-label="ข้อความ" placeholder="พิมพ์ข้อความที่นี่…" rows="1" maxlength="8000" autofocus></textarea><button id="send" disabled aria-label="ส่งข้อความ">↑</button></form>
 บันทึกแชตในเครื่อง · ใช้บริบท 5 คู่ล่าสุด · พัก 30 นาทีแล้วล้างบริบท</footer>
 <script>
 const $ = s=>document.querySelector(s)
@@ -136,7 +140,7 @@ async function showHistory(){
           $('#reset').onclick()
           chat=item.chat
           $('#intro').hidden=true
-          for(const t of turns){row('user',t.question);row('bot',t.answer)}
+          for(const t of turns){row('user',t.question);row('bot',t.answer,t.model)}
           pairs=turns.slice(-5).map(t=>[t.question,t.answer.slice(0,8000)])
           restartTimer()
         }catch{list.textContent='เปิดแชตไม่ได้ กรุณาลองใหม่'}
@@ -171,16 +175,47 @@ function expire(){
   forget()
   row('small','ล้างความจำแล้วหลังไม่มีข้อความ 30 นาที')
 }
-async function check(){
-  const ok=await fetch('/ready').then(r=>r.json()).catch(()=>false)
-  $('#status').classList.toggle('ready',ok)
-  $('#status').textContent=ok?'● พร้อมใช้งาน':'ตรวจสอบ Ollama และโมเดล'
+const picker=$('#model'),refresh=$('#refresh')
+let loading=false
+function lockModels(){
+  picker.disabled=loading||!!active||!picker.value
+  refresh.disabled=loading||!!active
 }
+picker.onchange=()=>{
+  try{localStorage.setItem('chat.model',picker.value)}catch{}
+  $('#status').textContent='● พร้อมใช้งาน'
+  input.focus()
+}
+async function check(){
+  if(loading||active)return
+  loading=true
+  lockModels()
+  resize()
+  let preferred=picker.value
+  try{preferred ||= localStorage.getItem('chat.model')}catch{}
+  const names=await fetch('/models').then(r=>r.ok?r.json():null).catch(()=>null)
+  picker.replaceChildren()
+  const ok=!!names?.length
+  for(const name of ok?names:['ไม่พบโมเดล']){
+    const opt=document.createElement('option')
+    opt.value=ok?name:''
+    opt.textContent=name
+    picker.append(opt)
+  }
+  picker.value=ok?(names.includes(preferred)?preferred:names.includes('qwen3:1.7b')?'qwen3:1.7b':names[0]):''
+  $('#status').classList.toggle('ready',ok)
+  $('#status').textContent=ok?(preferred&&!names.includes(preferred)?'เปลี่ยนเป็นโมเดลที่มีในเครื่อง':'● พร้อมใช้งาน'):
+    names?'ยังไม่มีโมเดลแชตในเครื่อง':'เปิด Ollama แล้วกดรีเฟรช'
+  loading=false
+  lockModels()
+  resize()
+}
+refresh.onclick=check
 check()
 function resize(){
   input.style.height='auto'
   input.style.height=input.scrollHeight+'px'
-  send.disabled=!active && !input.value.trim()
+  send.disabled=!active && (!input.value.trim()||!picker.value||loading)
 }
 input.oninput=resize
 input.onkeydown=e=>{
@@ -210,10 +245,11 @@ function idle(){
   send.setAttribute('aria-label','ส่งข้อความ')
   resize()
   input.focus()
-  check()
+  lockModels()
 }
-function row(type,text){
+function row(type,text,model){
   const el=document.createElement('article')
+  if(type==='bot')el.setAttribute('data-model',model && model!=='Local Chat' ? 'แป้งเอ๋อ · '+model : 'แป้งเอ๋อ')
   el.className=type
   el.textContent=text
   log.append(el)
@@ -226,12 +262,14 @@ $('form').onsubmit=async e=>{
   const message=input.value.trim()
   if(!message)return
   if(message==='/reset')return $('#reset').onclick()
+  if(loading||!picker.value)return
   if(expires && Date.now()>=expires)expire()
   const request=active=new AbortController()
+  lockModels()
   $('#history').disabled=true
   $('#intro').hidden=true
   row('user',message)
-  const bot=row('bot','กำลังคิด…')
+  const bot=row('bot','กำลังคิด…',picker.value)
   input.value=''
   resize()
   send.textContent='■'
@@ -239,7 +277,7 @@ $('form').onsubmit=async e=>{
   let answer='',buffer='',done=false
   try{
     const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message,pairs,chat,...preferences()}),signal:request.signal})
+      body:JSON.stringify({message,pairs,chat,model:picker.value,...preferences()}),signal:request.signal})
     if(!r.ok)throw Error()
     const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
     while(true){
@@ -254,6 +292,7 @@ $('form').onsubmit=async e=>{
         answer+=data.message?.content||''
         done=data.done
         if(done && active===request){
+          if(data.model)bot.setAttribute('data-model',data.model==='Local Chat'?'แป้งเอ๋อ':'แป้งเอ๋อ · '+data.model)
           if(data.chat)chat=data.chat
           if(data.saveFailed)row('small','บันทึกไม่ได้ โปรดเริ่มแชตใหม่หรือตรวจพื้นที่ดิสก์')
         }
@@ -272,7 +311,7 @@ $('form').onsubmit=async e=>{
     if(active!==request)return
     bot.textContent=answer
     const note=document.createElement('small')
-    note.textContent=request.signal.aborted?'หยุดตอบแล้ว':'ตอบไม่สำเร็จ ลองเปิด Ollama แล้วส่งอีกครั้ง'
+    note.textContent=request.signal.aborted?'หยุดตอบแล้ว':'ตอบไม่สำเร็จ ตรวจสอบ Ollama แล้วกดรีเฟรชรายชื่อโมเดล'
     bot.append(note)
     if(!answer&&!input.value)input.value=message
     main.scrollTop=main.scrollHeight

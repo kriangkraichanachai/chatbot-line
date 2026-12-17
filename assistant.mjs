@@ -6,7 +6,7 @@ const styles = {
 
 export function promptFor(style='friendly', instructions=''){
   if(typeof style!=='string' || !Object.hasOwn(styles,style) || typeof instructions!=='string' || instructions.length>500) return null
-  return [styles[style],instructions.trim(),
+  return ['คุณชื่อแป้งเอ๋อ เป็นผู้ช่วย AI ของผู้ใช้',styles[style],instructions.trim(),
     'ตอบให้ตรงคำถามและรูปแบบที่ขอ ถ้าไม่ทราบข้อเท็จจริงให้บอกตามตรง อย่าสร้างข้อมูลส่วนตัวหรือข้อมูลร้านขึ้นเอง'
   ].filter(Boolean).join('\n')
 }
@@ -20,6 +20,7 @@ export function foodConstraint(text){
 // Only handle unambiguous, supported formats. Keep free-form requests with the model.
 export function directAnswer(text,pairs,style){
   const q=text.trim().replace(/[?？]+$/,'').trim()
+  if(/^(?:คุณ|เธอ|บอท|แก)?ชื่อ(?:ว่า)?อะไร(?:ครับ|คะ|นะ)?$/.test(q))return 'ชื่อแป้งเอ๋อค่ะ'
   const price=q.match(/^(?:สินค้าราคา|สินค้า|ราคา)?\s*(?:ชิ้นละ|อันละ|ตัวละ|เล่มละ)?\s*(\d{1,9}(?:\.\d{1,2})?)\s*บาท\s*(?:ซื้อ|จำนวน)?\s*(\d{1,6})\s*(?:ชิ้น|อัน|ตัว|เล่ม)\s*(?:รวม|เป็นเงิน|ต้องจ่าย)(?:ทั้งหมด|กัน|เงิน)?\s*(?:กี่บาท|เท่าไร|เท่าไหร่)$/)
   if(price){
     const [whole,fraction='']=price[1].split('.')
