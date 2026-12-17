@@ -20,6 +20,7 @@ test('only five completed pairs survive, reset and expiry clear context', async 
     setTimeout(fn,ms){assert.equal(ms,1800000);expire=fn},clearTimeout(){},
     async fetch(path,options){
       if(path==='/history')return Response.json([])
+      if(path==='/summary')return Response.json({summary:'หัวข้อเดิม'})
       if(path==='/models')return Response.json(['first','second'])
       sent=JSON.parse(options.body)
       return Response.json({message:{content:'ok'},done:true})
@@ -44,6 +45,9 @@ test('only five completed pairs survive, reset and expiry clear context', async 
   assert.equal(sent.instructions,'ตอบสั้น')
   assert.deepEqual(sent.pairs.map(pair=>pair[0]),['1','2','3','4','5'])
   assert.deepEqual(sent.highlights,[['0','ok']])
+  await new Promise(resolve=>setImmediate(resolve))
+  await send('check summary')
+  assert.equal(sent.summary,'หัวข้อเดิม')
   assert.equal(sent.notes,'')
   select('#notes').value='ชื่อมะลิ'
   select('#useNotes').checked=true
@@ -68,6 +72,11 @@ test('only five completed pairs survive, reset and expiry clear context', async 
   assert.equal(sent.highlights.length,8)
   assert.equal(sent.highlights[0][0],'after reset')
   assert.equal(sent.highlights[7][0].length,100)
+  select('#clearContext').onclick()
+  await send('after clear')
+  assert.deepEqual(sent.pairs,[])
+  assert.deepEqual(sent.highlights,[])
+  assert.equal(sent.summary,'')
   await send('/reset')
   await send('new room')
   assert.deepEqual(sent.highlights,[])

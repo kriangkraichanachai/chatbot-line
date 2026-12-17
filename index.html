@@ -121,7 +121,14 @@ footer{font-size:11px;padding:6px 0 10px}form{padding:7px}#log{padding:0 8px}
 </main>
 <footer>
 <form><textarea aria-label="ข้อความ" placeholder="พิมพ์ข้อความที่นี่…" rows="1" maxlength="8000" autofocus></textarea><button id="send" disabled aria-label="ส่งข้อความ">↑</button></form>
-<span id="context">บริบท 5 คู่ล่าสุดและใจความเก่า</span> · พัก 30 นาทีแล้วล้างบริบทห้อง</footer></div>
+<button id="context">ดูบริบทห้อง</button> · พัก 30 นาทีแล้วล้างบริบทห้อง</footer></div>
+<dialog id="inspector" aria-labelledby="contextTitle">
+<button id="closeContext" style="float:right">ปิด</button>
+<h2 id="contextTitle">บริบทห้องนี้</h2>
+<p>ล้างเฉพาะสิ่งที่จะใช้คุยต่อ ประวัติและบันทึกส่วนตัวยังอยู่ การเปิดห้องจากประวัติจะสร้างบริบทใหม่</p>
+<button id="clearContext">ล้างบริบทห้อง</button>
+<div id="details" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
+</dialog>
 <script>
 const $ = s=>document.querySelector(s)
 const input=$('footer textarea'),send=$('#send'),log=$('#log'),main=$('main')
@@ -264,6 +271,7 @@ async function openChat(item){
       complete(row('bot','',t.model),t.answer,t.question)
     }
     for(const t of turns)addContext(t.question,t.answer)
+    summarize()
     restartTimer()
     renderHistory()
     main.scrollTop=main.scrollHeight
@@ -377,26 +385,75 @@ function complete(bot,answer,message,elapsed){
   bot.append(actions)
 }
 let pairs=[], highlights=[], expires=0, timer
+let questions=[],summary='',pending=null,older=0
+const inspector=$('#inspector')
+$('#context').onclick=()=>{displayContext();inspector.showModal()}
+$('#closeContext').onclick=()=>inspector.close()
+$('#clearContext').onclick=()=>{
+  if(active)return
+  forget()
+  inspector.close()
+  row('small','ล้างบริบทห้องแล้ว')
+}
+function displayContext(){
+  const status=pending?'กำลังสรุป…':summary?'มีสรุป AI':older?'ใช้ข้อความย่อ':''
+  $('#context').textContent='ดูบริบท · '+pairs.length+' คู่ '+status
+  $('#clearContext').disabled=!!active||!pairs.length
+  const details=$('#details')
+  details.replaceChildren()
+  if(summary)details.append(element('h3','สรุป AI จากคำถามเก่า · อาจคลาดเคลื่อน'),element('div',summary))
+  if(!pairs.length)details.append(element('p','ยังไม่มีบริบทห้อง'))
+  for(const [label,items] of [['ข้อความย่อ',highlights],['บทสนทนาล่าสุด',pairs]]){
+    if(items.length)details.append(element('h3',label))
+    for(const [q,a] of items)details.append(element('p','คุณ · '+q+'\nแป้ง · '+a))
+  }
+}
+async function summarize(){
+  if(!questions.length||!picker.value)return
+  pending?.abort()
+  const job=pending=new AbortController()
+  displayContext()
+  try{
+    const response=await fetch('/summary',{method:'POST',headers:{'Content-Type':'application/json'},
+      signal:job.signal,body:JSON.stringify({questions,model:picker.value})})
+    if(!response.ok)throw Error()
+    const data=await response.json()
+    if(job===pending&&typeof data.summary==='string')summary=data.summary
+  }catch{if(job===pending)summary=''}
+  finally{if(job===pending){pending=null;displayContext()}}
+}
 function addContext(question,answer){
   pairs.push([question,answer.slice(0,8000)])
   if(pairs.length>5){
-    const excerpt=s=>s.replace(/\s+/g,' ').trim().slice(0,100)
-    highlights.push(pairs.shift().map(excerpt))
+    const excerpt=s=>{
+      const text=s.replace(/\s+/g,' ').trim()
+      return text.length>100?text.slice(0,39)+'…'+text.slice(-60):text
+    }
+    const pair=pairs.shift()
+    const q=pair[0]
+    questions.push(q.length>600?q.slice(0,299)+'…'+q.slice(-300):q)
+    older++
+    highlights.push(pair.map(excerpt))
     // Keep the original topic and the seven most recent older exchanges.
-    if(highlights.length>8)highlights.splice(1,1)
+    if(highlights.length>8){highlights.splice(1,1);questions.splice(1,1)}
   }
-  $('#context').textContent=highlights.length?'5 คู่ล่าสุด + ข้อความย่อ '+highlights.length+' คู่':'บริบท 5 คู่ล่าสุด'
 }
 function restartTimer(){
+  displayContext()
   clearTimeout(timer)
   expires=Date.now()+1800000
   timer=setTimeout(expire,1800000)
 }
 function forget(){
   clearTimeout(timer)
+  pending?.abort()
+  pending=null
+  questions=[]
+  older=0
+  summary=''
   pairs=[]
   highlights=[]
-  $('#context').textContent='บริบท 5 คู่ล่าสุด'
+  displayContext()
   expires=0
 }
 function expire(){
@@ -424,15 +481,15 @@ async function check(){
   const names=await fetch('/models').then(r=>r.ok?r.json():null).catch(()=>null)
   picker.replaceChildren()
   const ok=!!names?.length
-  for(const name of ok?names:['ไม่พบโมเดล']){
+  for(const name of ok?[...names,'auto']:['ไม่พบโมเดล']){
     const opt=document.createElement('option')
     opt.value=ok?name:''
-    opt.textContent=name
+    opt.textContent=name==='auto'?'อัตโนมัติ · ทั่วไป / โค้ด':name
     picker.append(opt)
   }
-  picker.value=ok?(names.includes(preferred)?preferred:names.includes('qwen3:1.7b')?'qwen3:1.7b':names[0]):''
+  picker.value=ok?(preferred==='auto'||names.includes(preferred)?preferred:names.includes('qwen3:1.7b')?'qwen3:1.7b':names[0]):''
   $('#status').classList.toggle('ready',ok)
-  $('#status').textContent=ok?(preferred&&!names.includes(preferred)?'เปลี่ยนเป็นโมเดลที่มีในเครื่อง':'● พร้อมใช้งาน'):
+  $('#status').textContent=ok?(preferred&&preferred!=='auto'&&!names.includes(preferred)?'เปลี่ยนเป็นโมเดลที่มีในเครื่อง':'● พร้อมใช้งาน'):
     names?'ยังไม่มีโมเดลแชตในเครื่อง':'เปิด Ollama แล้วกดรีเฟรช'
   loading=false
   lockModels()
@@ -517,10 +574,10 @@ $('form').onsubmit=async e=>{
   const start=Date.now()
   const elapsed=()=>((Date.now()-start)/1000).toFixed(1)+' วินาที'
   const tick=setInterval(()=>{if(!answer)bot.textContent='กำลังคิด… '+elapsed()},500)
-  let answer='',buffer='',done=false,saveFailed=false
+  let answer='',buffer='',done=false,saveFailed=false,first,rate
   try{
     const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message,pairs,highlights,notes:personalContext(),chat,model:picker.value,...preferences()}),signal:request.signal})
+      body:JSON.stringify({message,pairs,highlights,summary,notes:personalContext(),chat,model:picker.value,...preferences()}),signal:request.signal})
     if(!r.ok)throw Error()
     const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
     while(true){
@@ -533,11 +590,13 @@ $('form').onsubmit=async e=>{
         const data=JSON.parse(line)
         if(data.error)throw Error()
         answer+=data.message?.content||''
+        if(answer)first??=Date.now()-start
         done=data.done
         if(done && active===request){
           if(data.model)bot.setAttribute('data-model',data.model==='Local Chat'?'แป้งเอ๋อ':'แป้งเอ๋อ · '+data.model)
           if(data.chat)chat=data.chat
           saveFailed=data.saveFailed
+          if(data.eval_duration>0&&data.eval_count>0)rate=(data.eval_count*1e9/data.eval_duration).toFixed(1)
           if(saveFailed)row('small','บันทึกไม่ได้ โปรดเริ่มแชตใหม่หรือตรวจพื้นที่ดิสก์')
         }
       }
@@ -549,10 +608,11 @@ $('form').onsubmit=async e=>{
     if(!done||!answer)throw Error()
     if(active!==request||request.signal.aborted)return
     const follow=main.scrollHeight-main.scrollTop-main.clientHeight<100
-    complete(bot,answer,message,elapsed())
+    complete(bot,answer,message,'เริ่ม '+first+' ms · รวม '+elapsed()+(rate?' · '+rate+' โทเคน/วิ':''))
     if(follow)main.scrollTop=main.scrollHeight
     if(!saveFailed)showHistory()
     addContext(message,answer)
+    if(older%5===1||(!summary&&!pending&&older))summarize()
     restartTimer()
   }catch{
     if(active!==request)return
@@ -564,7 +624,7 @@ $('form').onsubmit=async e=>{
     main.scrollTop=main.scrollHeight
   }finally{
     clearInterval(tick)
-    if(active===request){active=null;idle()}
+    if(active===request){active=null;idle();displayContext()}
   }
 }
 </script>
