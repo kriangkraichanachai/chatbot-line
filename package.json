@@ -1,0 +1,12 @@
+{
+  "name": "sakura-local-chat",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.mjs --open"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "pdfjs-dist": "6.5.438"
+  }
+}

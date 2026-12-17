@@ -46,6 +46,13 @@ section button:before{content:attr(data-icon);margin-right:7px}
 pre,.grid{overflow:auto;white-space:pre;margin:10px 0}pre,code{background:var(--side);border-radius:8px;padding:3px}pre{padding:14px}
 table{border-collapse:collapse}th,td{padding:6px 12px;border:1px solid var(--line)}th{background:var(--side)}
 footer{text-align:center;padding:12px 0 18px;font-size:12px}
+#sources{display:flex;align-items:center;gap:5px;flex-wrap:wrap;text-align:left;margin-bottom:6px}
+#sources button,#runWeb{background:var(--soft);color:var(--pink);padding:6px 11px;font-size:14px}
+#sourceName{max-width:100%;overflow-wrap:anywhere;flex:1;min-width:100px;max-height:4.8em;overflow:auto}
+#webTerm{width:100%;margin-bottom:16px}
+article a{color:var(--pink)}
+article details{font-size:14px;padding:8px;color:var(--muted);background:var(--side);border-radius:10px}
+summary{cursor:pointer;color:var(--pink)}
 form{border-radius:24px;padding:12px;margin-bottom:10px;align-items:flex-end}
 form:focus-within{border-color:var(--pink);outline:1px solid var(--pink)}
 form textarea:focus-visible{outline:none}
@@ -120,8 +127,23 @@ footer{font-size:11px;padding:6px 0 10px}form{padding:7px}#log{padding:0 8px}
 <div id="log" role="log" aria-label="บทสนทนา"></div>
 </main>
 <footer>
+<div id="sources">
+<input hidden type="file" id="file" accept=".txt,.md,.csv,.pdf,.docx,.xlsx">
+<button id="attach" title="TXT, MD, CSV, PDF, DOCX, XLSX ไม่เกิน 10 MB">＋ แนบไฟล์</button>
+<button id="web">◎ ค้นเว็บ</button>
+<span role="status" id="sourceName"></span>
+<button id="detach" hidden>ลบไฟล์</button>
+</div>
 <form><textarea aria-label="ข้อความ" placeholder="พิมพ์ข้อความที่นี่…" rows="1" maxlength="8000" autofocus></textarea><button id="send" disabled aria-label="ส่งข้อความ">↑</button></form>
 <button id="context">ดูบริบทห้อง</button> · พัก 30 นาทีแล้วล้างบริบทห้อง</footer></div>
+<dialog id="webDialog" aria-labelledby="webTitle">
+<button id="closeWeb" style="float:right">ปิด</button>
+<h2 id="webTitle">ค้นเว็บครั้งเดียว</h2>
+<p>ส่งเฉพาะคำค้นด้านล่างไปยัง <b id="provider"></b> เมื่อกดค้นหา ไม่ส่งไฟล์ ประวัติ หรือบันทึกส่วนตัว โปรดอย่าใส่ข้อมูลลับ</p>
+<label>คำค้นสาธารณะ<input type="search" maxlength="180" id="webTerm" placeholder="เช่น ดอกซากุระ"></label>
+<p>หากพิมพ์คำถามในช่องแชตไว้ แป้งจะใช้คำถามนั้นกับผลค้นหาในเครื่อง</p>
+<button id="runWeb">ค้นหาและตอบ</button>
+</dialog>
 <dialog id="inspector" aria-labelledby="contextTitle">
 <button id="closeContext" style="float:right">ปิด</button>
 <h2 id="contextTitle">บริบทห้องนี้</h2>
@@ -132,6 +154,64 @@ footer{font-size:11px;padding:6px 0 10px}form{padding:7px}#log{padding:0 8px}
 <script>
 const $ = s=>document.querySelector(s)
 const input=$('footer textarea'),send=$('#send'),log=$('#log'),main=$('main')
+let attached=null,reading=false,fileVersion=0,webQuery=''
+const file=$('#file'),sourceName=$('#sourceName'),webDialog=$('#webDialog')
+function sourceControls(){
+  $('#web').disabled=!!active||reading||loading||!picker.value
+  $('#attach').disabled=!!active||reading
+  $('#detach').disabled=!!active
+  $('#detach').hidden=!attached&&!reading
+}
+function detach(){
+  document.querySelectorAll('.fileEvidence').forEach(node=>node.remove())
+  fileVersion++
+  attached=null
+  reading=false
+  file.value=''
+  sourceName.textContent=''
+  resize()
+}
+$('#detach').onclick=detach
+$('#attach').onclick=()=>file.click()
+file.onchange=async()=>{
+  const selected=file.files[0]
+  if(!selected)return
+  detach()
+  const version=fileVersion
+  reading=true
+  sourceName.textContent='กำลังอ่านไฟล์ในเครื่อง…'
+  resize()
+  try{
+    const reader=await import('/documents.mjs')
+    const chunks=await reader.readDocument(selected)
+    if(version!==fileVersion)return
+    attached={chunks,retrieve:reader.retrieve}
+    sourceName.textContent=selected.name+' · ค้นสูงสุด 4 จาก '+chunks.length+' ส่วน · ลบไฟล์แล้วประวัติยังอยู่'
+  }catch(error){
+    if(version===fileVersion)sourceName.textContent=/^[ก-๙]/.test(error.message)?error.message:'อ่านไฟล์ไม่ได้ ตรวจชนิดไฟล์ รหัสผ่าน และการติดตั้ง npm ci'
+  }finally{if(version===fileVersion){reading=false;resize();input.focus()}}
+}
+$('#web').onclick=async()=>{
+  try{
+    const response=await fetch('/provider')
+    if(!response.ok)throw Error()
+    $('#provider').textContent=await response.json()
+    $('#webTerm').value=''
+    webDialog.showModal()
+    $('#webTerm').focus()
+  }catch{sourceName.textContent='ตรวจสอบบริการค้นเว็บไม่ได้'}
+}
+$('#closeWeb').onclick=()=>webDialog.close()
+$('#webTerm').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#runWeb').click()}}
+$('#runWeb').onclick=()=>{
+  const term=$('#webTerm').value.trim()
+  if(!term||active||reading||!picker.value)return
+  webDialog.close()
+  webQuery=term
+  if(!input.value.trim())input.value=term
+  $('form').requestSubmit()
+  webQuery=''
+}
 const settings=$('#settings'),tone=$('#tone'),instructions=$('#instructions')
 const defaults={style:'friendly',instructions:''}
 const memory=$('#memory'),notes=$('#notes'),useNotes=$('#useNotes')
@@ -333,7 +413,15 @@ function markdown(parent,text){
   const cells=s=>s.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim())
   for(let i=0;i<lines.length;i++){
     const line=lines[i]
-    if(line.startsWith('```')){
+    if(/^https:\/\/\S+$/.test(line)){
+      const link=element('a',line)
+      link.href=line
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      const block=element('div')
+      block.append(link)
+      parent.append(block)
+    }else if(line.startsWith('```')){
       const code=[]
       while(++i<lines.length&&!lines[i].startsWith('```'))code.push(lines[i])
       parent.append(element('pre',code.join('\n')))
@@ -500,7 +588,8 @@ check()
 function resize(){
   input.style.height='auto'
   input.style.height=input.scrollHeight+'px'
-  send.disabled=!active && (!input.value.trim()||!picker.value||loading)
+  send.disabled=!active && (!input.value.trim()||!picker.value||loading||reading)
+  sourceControls()
 }
 input.oninput=resize
 input.onkeydown=e=>{
@@ -515,6 +604,7 @@ document.querySelectorAll('section button').forEach(b=>b.onclick=()=>{
   input.focus()
 })
 $('#reset').onclick=()=>{
+  detach()
   opening++
   chat=null
   drawer(false)
@@ -557,7 +647,10 @@ $('form').onsubmit=async e=>{
   const message=input.value.trim()
   if(!message)return
   if(message==='/reset')return $('#reset').onclick()
-  if(loading||!picker.value)return
+  if(loading||!picker.value||reading)return
+  const context=webQuery?{pairs:[],query:webQuery}:attached?
+    {pairs:[],documents:attached.retrieve(attached.chunks,message)}:
+    {pairs,highlights,summary,notes:personalContext(),...preferences()}
   if(expires && Date.now()>=expires)expire()
   opening++
   const request=active=new AbortController()
@@ -574,10 +667,11 @@ $('form').onsubmit=async e=>{
   const start=Date.now()
   const elapsed=()=>((Date.now()-start)/1000).toFixed(1)+' วินาที'
   const tick=setInterval(()=>{if(!answer)bot.textContent='กำลังคิด… '+elapsed()},500)
-  let answer='',buffer='',done=false,saveFailed=false,first,rate
+  let answer='',buffer='',done=false,saveFailed=false,first,rate,evidence
   try{
     const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message,pairs,highlights,summary,notes:personalContext(),chat,model:picker.value,...preferences()}),signal:request.signal})
+      body:JSON.stringify({message,chat,model:picker.value,...context}),signal:request.signal})
+    if(context.query&&r.status===504)throw Error('search')
     if(!r.ok)throw Error()
     const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
     while(true){
@@ -596,6 +690,7 @@ $('form').onsubmit=async e=>{
           if(data.model)bot.setAttribute('data-model',data.model==='Local Chat'?'แป้งเอ๋อ':'แป้งเอ๋อ · '+data.model)
           if(data.chat)chat=data.chat
           saveFailed=data.saveFailed
+          evidence=data.evidence
           if(data.eval_duration>0&&data.eval_count>0)rate=(data.eval_count*1e9/data.eval_duration).toFixed(1)
           if(saveFailed)row('small','บันทึกไม่ได้ โปรดเริ่มแชตใหม่หรือตรวจพื้นที่ดิสก์')
         }
@@ -609,16 +704,23 @@ $('form').onsubmit=async e=>{
     if(active!==request||request.signal.aborted)return
     const follow=main.scrollHeight-main.scrollTop-main.clientHeight<100
     complete(bot,answer,message,'เริ่ม '+first+' ms · รวม '+elapsed()+(rate?' · '+rate+' โทเคน/วิ':''))
+    if(evidence){
+      const detail=element('details')
+      if(context.documents)detail.className='fileEvidence'
+      detail.append(element('summary','ดูข้อความต้นทาง'))
+      evidence.forEach((text,i)=>detail.append(element('div','['+(i+1)+'] '+text)))
+      bot.append(detail)
+    }
     if(follow)main.scrollTop=main.scrollHeight
     if(!saveFailed)showHistory()
     addContext(message,answer)
     if(older%5===1||(!summary&&!pending&&older))summarize()
     restartTimer()
-  }catch{
+  }catch(error){
     if(active!==request)return
     bot.textContent=answer
     const note=document.createElement('small')
-    note.textContent=request.signal.aborted?'หยุดตอบแล้ว':'ตอบไม่สำเร็จ ตรวจสอบ Ollama แล้วกดรีเฟรชรายชื่อโมเดล'
+    note.textContent=request.signal.aborted?'หยุดตอบแล้ว':error.message==='search'?'ค้นเว็บไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดค้นเว็บอีกครั้ง':'ตอบไม่สำเร็จ ตรวจสอบ Ollama แล้วกดรีเฟรชรายชื่อโมเดล'
     bot.append(note)
     if(!answer&&!input.value)input.value=message
     main.scrollTop=main.scrollHeight
